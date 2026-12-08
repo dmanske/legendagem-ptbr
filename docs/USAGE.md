@@ -57,6 +57,16 @@ Nessa revisão, piano, reverb, harmônicos e acompanhamento não contam como
 continuidade vocal. Uma extensão além do fim lexical do Scribe exige evidência
 de voz ou nota sustentada realmente audível.
 
+## Transcrever com o Whisper local
+
+```bash
+python3 skill/legendagem-ptbr/scripts/transcribe_local_whisper.py \
+  vocals.wav transcricao.json --language en
+```
+
+Em música, transcreva a voz isolada pelo Demucs. A última linha informa as
+janelas refeitas e o que ainda precisa de conferência.
+
 ## Transcrever diretamente com ElevenLabs
 
 ```bash

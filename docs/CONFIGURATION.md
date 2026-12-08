@@ -5,6 +5,20 @@
 O Codex executa a tradução editorial usando o contexto completo da obra. Não é
 necessário configurar outra chave de IA dentro desta skill.
 
+## Whisper local
+
+`transcribe_local_whisper.py` procura um Python com mlx-whisper ou faster-whisper
+nesta ordem: o Python atual, a variável `LEGENDAGEM_WHISPER_PYTHON`, a linha
+`LEGENDAGEM_WHISPER_PYTHON=/caminho/do/python` em
+`~/.config/legendagem-ptbr/whisper.env` e
+`~/.local/share/legendagem-ptbr/whisper-venv/bin/python`.
+
+A saída segue o formato do Scribe v2 e traz a chave `auditoria`:
+`janelas_refeitas` (repetições refeitas com o modelo alternativo),
+`repeticoes` (as que sobraram), `buracos` (mais de 8 s sem palavra) e
+`tempos_invalidos`. Se o terminal mostrar `CONFERIR`, o trecho não vai para a
+legenda sem nova evidência.
+
 ## ElevenLabs Scribe v2
 
 A transcrição principal usa o modelo `scribe_v2` com timestamps por palavra.
@@ -46,10 +60,9 @@ O diagnóstico informa apenas `CONFIGURADA` ou `SEM CHAVE`.
 
 ## Falhas da ElevenLabs
 
-A skill não troca para outro transcritor. Se a credencial estiver ausente,
-expirada ou sem permissão, ou se o serviço falhar, o agente deve parar e
-informar o problema antes de produzir qualquer legenda alternativa. O pacote
-não inclui transcritor local.
+O ElevenLabs é a segunda opção. Se a credencial estiver ausente, expirada, sem
+crédito ou sem permissão, e o Whisper local também não estiver disponível, o
+agente deve parar e informar o problema antes de produzir qualquer legenda.
 
 ## Segurança
 

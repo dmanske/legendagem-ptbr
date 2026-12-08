@@ -37,7 +37,7 @@ decisões reutilizáveis foram condensadas nas referências da skill.
 ## Como funciona
 
 1. **Inspeção:** identifica faixas, idioma, duração, codecs, volume e legendas existentes com FFmpeg e FFprobe.
-2. **Transcrição:** envia a mídia autorizada ao ElevenLabs Scribe v2 e salva a resposta original com timestamps por palavra. Em conteúdo com várias pessoas, a diarização pode ser usada apenas na análise interna.
+2. **Transcrição:** transcreve primeiro com o Whisper large-v3 local, que confere a própria saída e refaz os trechos "alucinados"; usa o ElevenLabs Scribe v2 quando o local não basta ou quando é preciso separar falantes. Salva a resposta original com timestamps por palavra. A diarização serve apenas à análise interna.
 3. **Verificação:** confronta a transcrição com o áudio executado e, quando a obra é identificável, com letras, roteiros, nomes e fontes confiáveis. O áudio final continua sendo a autoridade para o que foi realmente dito ou cantado.
 4. **Tradução contextual:** reconstrói versos, falas ou microcenas completas antes de traduzir. Preserva agente, negação, tempo, lugar, intensidade, emoção, registro e imagens recorrentes.
 5. **Segmentação e sincronização:** cria cues conforme o tipo de mídia. Música segue ataques, células vocais e notas sustentadas; diálogo segue frases, falantes, pausas e cortes de cena.
@@ -114,10 +114,18 @@ Veja mais exemplos em [docs/USAGE.md](docs/USAGE.md).
 
 ## Política de transcrição
 
-O ElevenLabs Scribe v2 é o transcritor deste fluxo. A skill não inclui nem usa
-Whisper, Faster-Whisper ou outro transcritor local como fallback. Se a
-ElevenLabs falhar, estiver sem credencial ou indisponível, o agente deve parar e
-informar o problema antes de produzir qualquer legenda alternativa.
+1. **Whisper large-v3 local** (`transcribe_local_whisper.py`), primeiro: gratuito e
+   a mídia não sai do computador. Usa mlx-whisper em Mac com chip Apple e
+   faster-whisper nos demais. O script confere a própria saída e refaz, com o
+   modelo alternativo, as janelas em que o Whisper "alucina" repetindo a mesma
+   palavra ou frase (comum sobre vocalização, música ou silêncio).
+2. **ElevenLabs Scribe v2** quando o Whisper local não estiver instalado, quando
+   a conferência continuar falhando, quando for preciso separar falantes
+   (diarização) ou quando você pedir.
+
+Se nenhum dos dois estiver disponível, o agente para e avisa antes de produzir
+qualquer legenda. Quando as fontes discordam numa palavra ou verso, o ponto vai
+para você conferir.
 
 ## Estrutura
 

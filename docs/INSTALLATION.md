@@ -69,6 +69,23 @@ O ambiente fica em `~/.local/share/legendagem-ptbr/demucs-venv` (ou em
 separação de um show de 8 minutos leva uns 5 minutos num Mac com Apple Silicon.
 Sem o Demucs a skill continua funcionando, com os tempos do Scribe.
 
+## Whisper local (transcrição principal)
+
+Crie um ambiente próprio e instale um dos motores:
+
+```bash
+python3 -m venv ~/.local/share/legendagem-ptbr/whisper-venv
+# Mac com chip Apple
+~/.local/share/legendagem-ptbr/whisper-venv/bin/pip install mlx-whisper
+# Mac Intel, Linux ou Windows
+~/.local/share/legendagem-ptbr/whisper-venv/bin/pip install faster-whisper
+```
+
+O script acha esse ambiente sozinho. Se o Whisper já estiver em outro ambiente,
+aponte para ele com `LEGENDAGEM_WHISPER_PYTHON` (ver
+[CONFIGURATION.md](CONFIGURATION.md)). O modelo large-v3 (cerca de 3 GB) é
+baixado no primeiro uso. Sem o Whisper local, a skill usa o ElevenLabs.
+
 ## ElevenLabs
 
 Crie uma chave com acesso a Speech to Text e configure a variável

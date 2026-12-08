@@ -11,9 +11,10 @@
 
 ## Transcrição principal
 
-- Usar ElevenLabs Scribe v2 como primeira opção quando a chave e a autorização estiverem disponíveis.
-- Neste projeto, o pedido para legendar um clipe autoriza usar a chave ElevenLabs já configurada pelo proprietário.
-- Não usar Whisper, Faster-Whisper nem outro transcritor local como fallback. Se o Scribe v2 estiver sem credencial, falhar ou ficar indisponível, interromper o fluxo e informar o usuário antes de qualquer alternativa.
+- Usar primeiro o Whisper large-v3 local (`scripts/transcribe_local_whisper.py`): gratuito e sem enviar a mídia. Ler a auditoria do script: janela refeita, repetição restante, buraco e tempo inválido. Repetição restante não vira legenda sem nova evidência.
+- Usar o ElevenLabs Scribe v2 quando o Whisper local não estiver instalado, quando a auditoria continuar falhando, quando houver necessidade de diarização ou quando o usuário pedir. Neste projeto, o pedido para legendar autoriza a chave ElevenLabs já configurada pelo proprietário.
+- Se nenhum transcritor estiver disponível, interromper o fluxo e informar o usuário antes de qualquer alternativa.
+- Quando SRT original, Whisper e Scribe divergirem numa palavra, nome ou verso, listar o ponto para o usuário conferir. Exemplo real: na canção dos créditos de "Daniel and the Fiery Furnace", o DVD escrevia "Hell is gonna take us higher"; o Whisper large-v3 e o turbo ouviram "Heaven's", e o próprio DVD escrevia "Heaven" na repetição seguinte.
 - Usar timestamps do Scribe como pontos de busca. Mesmo o Scribe v2 não determina sozinho a primeira sílaba nem o final de uma nota sustentada.
 - Em música, separar os vocais antes da conferência acústica e enviar preferencialmente a faixa vocal ao Scribe quando o fluxo permitir. Em audiovisual falado, preservar a faixa que melhor mantenha o diálogo e usar diarização apenas como apoio interno.
 - Verificar a saída por palavra antes de segmentar. Marcar duração nula ou negativa, palavras comprimidas, timestamps duplicados e sequências impossivelmente rápidas como anomalias.

@@ -23,7 +23,7 @@ class PublicPackageTests(unittest.TestCase):
     def test_package_contains_current_complete_skill(self):
         self.assertEqual(
             (SKILL / "VERSION").read_text(encoding="utf-8").strip(),
-            "2026.11.28.1",
+            "2026.12.08.1",
         )
         required = [
             "approved-dialogue-review-rules.md",
@@ -129,3 +129,60 @@ class ResyncTests(unittest.TestCase):
             out = (d / "out.srt").read_text(encoding="utf-8").replace("\r\n", "\n")
         self.assertIn("00:00:10,000 --> 00:00:12,000\nOlá, você aí.", out)
         self.assertIn("00:00:20,000 --> 00:00:22,500\nVolte, por favor.", out)
+
+
+class LocalWhisperAuditTests(unittest.TestCase):
+    """Conferência do Whisper local (funções puras; não precisa do Whisper instalado)."""
+
+    def setUp(self):
+        self.m = load_module("transcribe_local_whisper", SKILL / "scripts" / "transcribe_local_whisper.py")
+
+    @staticmethod
+    def palavras(texto, inicio=0.0, passo=0.5):
+        return [{"text": t, "start": inicio + k * passo, "end": inicio + k * passo + 0.4, "type": "word"}
+                for k, t in enumerate(texto.split())]
+
+    def test_acha_alucinacao_de_vocalizacao(self):
+        # caso real (08/12/2026): "oh, oh, oh…" mais de cem vezes engolindo os versos da canção
+        w = self.palavras("Can you hear it " + "oh, " * 40 + "Tell me when the lights go out")
+        janelas = self.m.achar_repeticoes(w)
+        self.assertEqual(len(janelas), 1)
+        self.assertEqual(janelas[0]["texto"], "oh")
+        self.assertEqual(janelas[0]["vezes"], 40)
+
+    def test_acha_frase_curta_repetida(self):
+        w = self.palavras("thank you " * 5 + "and goodbye")
+        janelas = self.m.achar_repeticoes(w)
+        self.assertEqual(janelas[0]["texto"], "thank you")
+        self.assertEqual(janelas[0]["vezes"], 5)
+
+    def test_refrao_repetido_duas_vezes_nao_e_alucinacao(self):
+        w = self.palavras("Overcoming standing for truth Overcoming standing for truth "
+                          "the holy wind's coming it's about to blow through")
+        self.assertEqual(self.m.achar_repeticoes(w), [])
+
+    def test_troca_so_a_janela(self):
+        antes = self.palavras("a b " + "oh " * 8 + "c", passo=1.0)
+        novas = [{"text": "Holy", "start": 3.0, "end": 3.5, "type": "word"},
+                 {"text": "Spirit", "start": 3.6, "end": 4.0, "type": "word"}]
+        janela = self.m.achar_repeticoes(antes)[0]
+        depois = self.m.trocar_janela(antes, janela["inicio"], janela["fim"], novas)
+        self.assertEqual([w["text"] for w in depois], ["a", "b", "Holy", "Spirit", "c"])
+
+    def test_buracos_e_tempos_invalidos(self):
+        w = self.palavras("um dois") + self.palavras("tres", inicio=20.0)
+        w.append({"text": "x", "start": 21.0, "end": 20.9, "type": "word"})
+        a = self.m.auditar(w)
+        self.assertEqual(len(a["buracos"]), 1)
+        self.assertEqual(len(a["tempos_invalidos"]), 1)
+
+    def test_troca_nao_perde_palavra_que_cruza_a_borda(self):
+        # achado da revisão: palavra de 2,5 a 3,5 s numa janela que começa em 3,0 s sumia
+        antes = [{"text": "a", "start": 0.0, "end": 0.4, "type": "word"},
+                 {"text": "borda", "start": 2.5, "end": 3.5, "type": "word"},
+                 {"text": "oh", "start": 4.0, "end": 4.4, "type": "word"},
+                 {"text": "fim", "start": 7.6, "end": 8.6, "type": "word"},
+                 {"text": "z", "start": 9.0, "end": 9.4, "type": "word"}]
+        novas = [{"text": "Holy", "start": 4.0, "end": 4.5, "type": "word"}]
+        depois = self.m.trocar_janela(antes, 3.0, 8.0, novas)
+        self.assertEqual([w["text"] for w in depois], ["a", "borda", "Holy", "fim", "z"])

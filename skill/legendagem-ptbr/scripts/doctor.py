@@ -5,11 +5,21 @@ from __future__ import annotations
 
 import argparse
 import json
+import importlib.util
 import os
 import platform
 import shutil
 import sys
 from pathlib import Path
+
+
+def whisper_local_ok() -> bool:
+    """Confere de verdade: algum Python candidato importa mlx-whisper ou faster-whisper."""
+    spec = importlib.util.spec_from_file_location(
+        "transcribe_local_whisper", Path(__file__).with_name("transcribe_local_whisper.py"))
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo.python_com_motor() is not None
 
 
 def main() -> int:
@@ -18,7 +28,9 @@ def main() -> int:
     args = parser.parse_args()
 
     codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-    skill_path = codex_home / "skills" / "legendagem-ptbr"
+    # Codex e Claude Code instalam a skill em lugares diferentes: vale o primeiro que existir
+    candidatos = [codex_home / "skills" / "legendagem-ptbr", Path.home() / ".claude" / "skills" / "legendagem-ptbr"]
+    skill_path = next((c for c in candidatos if (c / "SKILL.md").is_file()), candidatos[0])
     version_path = skill_path / "VERSION"
     checks = {
         "system": platform.system(),
@@ -31,6 +43,7 @@ def main() -> int:
             Path(os.environ.get("LEGENDAGEM_HOME", Path.home() / ".local/share/legendagem-ptbr"))
             / "demucs-venv" / "bin" / "python"
         ).is_file(),
+        "whisper_local": whisper_local_ok(),
         "skill_installed": (skill_path / "SKILL.md").is_file(),
         "version": version_path.read_text(encoding="utf-8").strip()
         if version_path.is_file()
@@ -40,7 +53,7 @@ def main() -> int:
         checks["python_supported"]
         and checks["ffmpeg"]
         and checks["ffprobe"]
-        and checks["elevenlabs_key"]
+        and (checks["whisper_local"] or checks["elevenlabs_key"])
         and checks["skill_installed"]
     )
 
@@ -57,6 +70,10 @@ def main() -> int:
         print(
             "Demucs (opcional, voz isolada em música): "
             + ("OK" if checks["demucs"] else "AUSENTE — scripts/separate_vocals.sh --install")
+        )
+        print(
+            "Whisper local (transcrição principal): "
+            + ("OK" if checks["whisper_local"] else "AUSENTE — ver docs/INSTALLATION.md")
         )
         result = "pronto para usar" if checks["ready"] else "configuração incompleta"
         print(f"Resultado: {result}.")
