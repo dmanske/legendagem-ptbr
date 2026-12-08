@@ -186,3 +186,13 @@ class LocalWhisperAuditTests(unittest.TestCase):
         novas = [{"text": "Holy", "start": 4.0, "end": 4.5, "type": "word"}]
         depois = self.m.trocar_janela(antes, 3.0, 8.0, novas)
         self.assertEqual([w["text"] for w in depois], ["a", "borda", "Holy", "fim", "z"])
+
+    def test_escolhe_a_tentativa_com_versos_e_nao_o_lixo(self):
+        # caso real: uma segunda passada devolveu "arl EUROPA Even if my voice…" com confiança baixa
+        lixo = [{"text": t, "start": k, "end": k + 0.4, "type": "word", "probability": 0.05}
+                for k, t in enumerate("arl EUROPA even if".split())]
+        versos = [{"text": t, "start": k, "end": k + 0.4, "type": "word", "probability": 0.8}
+                  for k, t in enumerate("won't be silent nothing's gonna stop me".split())]
+        antes = [{"text": "oh", "start": k, "end": k + 0.4, "type": "word", "probability": 0.5} for k in range(20)]
+        self.assertIs(self.m.melhor_tentativa(antes, [lixo, versos]), versos)
+        self.assertIsNone(self.m.melhor_tentativa(antes, [[]]))

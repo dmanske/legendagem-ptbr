@@ -105,6 +105,22 @@ def maior_repeticao(words: list[dict]) -> int:
     return max((j["vezes"] for j in achar_repeticoes(words, 2, 2)), default=0)
 
 
+def pontuacao(words: list[dict]) -> float:
+    """Palavras diferentes ponderadas pela confiança média do próprio Whisper."""
+    if not words:
+        return 0.0
+    distintas = len({normalizar(w["text"]) for w in words} - {""})
+    confianca = sum(float(w.get("probability", 0.5)) for w in words) / len(words)
+    return distintas * confianca
+
+
+def melhor_tentativa(antes: list[dict], tentativas: list[list[dict]]) -> list[dict] | None:
+    """A tentativa que tira a repetição e tem a maior pontuação; None se nenhuma melhora."""
+    validas = [n for n in tentativas if n and maior_repeticao(n) < maior_repeticao(antes)
+               and pontuacao(n) > pontuacao(antes)]
+    return max(validas, key=pontuacao) if validas else None
+
+
 def trocar_janela(words: list[dict], inicio: float, fim: float, novas: list[dict]) -> list[dict]:
     """Troca as palavras inteiras dentro de [inicio, fim] pelas novas, mantendo a ordem.
 
@@ -164,12 +180,15 @@ def python_com_motor() -> str | None:
     return None
 
 
-def transcrever(audio: Path, motor: str, modelo: str, idioma: str | None, offset: float = 0.0) -> list[dict]:
+def transcrever(audio: Path, motor: str, modelo: str, idioma: str | None, offset: float = 0.0,
+                reforco: bool = False) -> list[dict]:
+    """reforco=True: limites mais rígidos contra alucinação e temperatura 0 (resultado sempre igual)."""
+    extra = {"temperature": 0.0, "compression_ratio_threshold": 1.8, "no_speech_threshold": 0.3} if reforco else {}
     words = []
     if motor == "mlx":
         import mlx_whisper
         r = mlx_whisper.transcribe(str(audio), path_or_hf_repo=MODELOS["mlx"][modelo], language=idioma,
-                                   word_timestamps=True, condition_on_previous_text=False)
+                                   word_timestamps=True, condition_on_previous_text=False, **extra)
         for s in r.get("segments", []):
             for w in s.get("words", []):
                 words.append({"text": w["word"].strip(), "start": round(w["start"] + offset, 3),
@@ -179,7 +198,7 @@ def transcrever(audio: Path, motor: str, modelo: str, idioma: str | None, offset
     from faster_whisper import WhisperModel
     m = WhisperModel(MODELOS["faster"][modelo], compute_type="int8")
     segmentos, _ = m.transcribe(str(audio), language=idioma, word_timestamps=True,
-                                condition_on_previous_text=False)
+                                condition_on_previous_text=False, **extra)
     for s in segmentos:
         for w in s.words or []:
             words.append({"text": w.word.strip(), "start": round(w.start + offset, 3),
@@ -199,19 +218,21 @@ def refazer_repeticoes(audio: Path, words: list[dict], motor: str, modelo: str,
     registro = []
     for janela in achar_repeticoes(words):
         ini, fim = max(0.0, janela["inicio"] - 1.0), janela["fim"] + 1.0
+        tentativas = []
         with tempfile.TemporaryDirectory() as pasta:
             trecho = Path(pasta) / "trecho.wav"
             recortar(audio, ini, fim, trecho)
-            novas = transcrever(trecho, motor, alternativo, idioma, offset=ini)
+            for m in (alternativo, modelo):
+                tentativas.append((m, transcrever(trecho, motor, m, idioma, offset=ini, reforco=True)))
         antes = [w for w in words if ini <= w["start"] < fim]
-        distintas = lambda ws: len({normalizar(w["text"]) for w in ws} - {""})
-        melhorou = (len(novas) > 0 and maior_repeticao(novas) < maior_repeticao(antes)
-                    and distintas(novas) > distintas(antes))
-        if melhorou:
-            words = trocar_janela(words, ini, fim, novas)
+        escolhida = melhor_tentativa(antes, [n for _, n in tentativas])
+        if escolhida is not None:
+            words = trocar_janela(words, ini, fim, escolhida)
+        usado = next((m for m, n in tentativas if n is escolhida), None)
         registro.append({"inicio": round(ini, 2), "fim": round(fim, 2), "repetia": janela["texto"],
-                         "vezes": janela["vezes"], "modelo_alternativo": alternativo,
-                         "trocado": melhorou, "texto_novo": " ".join(w["text"] for w in novas)})
+                         "vezes": janela["vezes"], "modelos_tentados": [m for m, _ in tentativas],
+                         "modelo_usado": usado, "trocado": escolhida is not None,
+                         "texto_novo": " ".join(w["text"] for w in (escolhida or []))})
     return words, registro
 
 
