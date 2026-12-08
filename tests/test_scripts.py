@@ -130,6 +130,33 @@ class ResyncTests(unittest.TestCase):
         self.assertIn("00:00:10,000 --> 00:00:12,000\nOlá, você aí.", out)
         self.assertIn("00:00:20,000 --> 00:00:22,500\nVolte, por favor.", out)
 
+    def test_traducao_atrasada_em_relacao_a_referencia(self):
+        # The Little Things (2021): o PT do Blu-ray vinha ~1,1 s ATRASADO em relação ao
+        # inglês do WEB. O script supunha 0,83 s adiantado (caso do The Odyssey), não
+        # achava os pares e deixava as falas no tempo errado.
+        import json
+        import tempfile
+
+        def t(ms):
+            return f"00:{ms // 60000:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+        inicios = [10000 + k * 4000 for k in range(10)]
+        ref = "".join(f"{k + 1}\n{t(s)} --> {t(s + 1500)}\nLine {k}.\n\n" for k, s in enumerate(inicios))
+        pt = "".join(f"{k + 1}\n{t(s + 1100)} --> {t(s + 2600)}\nFala {k}.\n\n" for k, s in enumerate(inicios))
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "ref.srt").write_text(ref, encoding="utf-8")
+            (d / "pt.srt").write_text(pt, encoding="utf-8")
+            subprocess.run([sys.executable, str(SKILL / "scripts" / "resync_by_reference.py"),
+                            str(d / "ref.srt"), str(d / "pt.srt"), str(d / "out.srt"),
+                            "--relatorio", str(d / "rel.json")],
+                           check=True, capture_output=True)
+            out = (d / "out.srt").read_text(encoding="utf-8").replace("\r\n", "\n")
+            rel = json.loads((d / "rel.json").read_text(encoding="utf-8"))
+        for k, s in enumerate(inicios):
+            self.assertIn(f"{t(s)} --> {t(s + 1500)}\nFala {k}.", out)
+        self.assertEqual(rel["sem_par"], [])
+
 
 class LocalWhisperAuditTests(unittest.TestCase):
     """Conferência do Whisper local (funções puras; não precisa do Whisper instalado)."""
