@@ -29,6 +29,7 @@ Usar este perfil por padrão em videoclipes e apresentações musicais curtas, s
 
 ## Sincronização
 
+- Entrada e saída vêm sempre da voz isolada pelo Demucs (`scripts/align_by_vocals.py` e revisão do log), nunca dos tempos do Whisper ou do Scribe, que servem só como ponto de partida. Sem a voz isolada, não entregar.
 - Iniciar na primeira sílaba da frase útil, nunca na vocalização descartada que a antecede.
 - Encerrar no último som vocal da frase útil.
 - Se as entradas já estiverem aprovadas e apenas os finais permanecerem longos, preservar cada início exatamente e editar somente as saídas.

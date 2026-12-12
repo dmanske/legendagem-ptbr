@@ -68,7 +68,7 @@ def main() -> int:
         print(f"FFprobe: {'OK' if checks['ffprobe'] else 'AUSENTE'}")
         print(f"ElevenLabs: {'CONFIGURADA' if checks['elevenlabs_key'] else 'SEM CHAVE'}")
         print(
-            "Demucs (opcional, voz isolada em música): "
+            "Demucs (obrigatório em música, voz isolada): "
             + ("OK" if checks["demucs"] else "AUSENTE — scripts/separate_vocals.sh --install")
         )
         print(

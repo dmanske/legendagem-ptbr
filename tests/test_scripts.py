@@ -23,7 +23,7 @@ class PublicPackageTests(unittest.TestCase):
     def test_package_contains_current_complete_skill(self):
         self.assertEqual(
             (SKILL / "VERSION").read_text(encoding="utf-8").strip(),
-            "2026.12.08.1",
+            "2026.12.12.1",
         )
         required = [
             "approved-dialogue-review-rules.md",
@@ -223,3 +223,51 @@ class LocalWhisperAuditTests(unittest.TestCase):
         antes = [{"text": "oh", "start": k, "end": k + 0.4, "type": "word", "probability": 0.5} for k in range(20)]
         self.assertIs(self.m.melhor_tentativa(antes, [lixo, versos]), versos)
         self.assertIsNone(self.m.melhor_tentativa(antes, [[]]))
+
+
+class AlignByVocalsTests(unittest.TestCase):
+    """Encaixe de entrada e saída pela voz isolada (Demucs), sem confiar no ASR."""
+
+    def setUp(self):
+        self.m = load_module("align_by_vocals", SKILL / "scripts" / "align_by_vocals.py")
+
+    @staticmethod
+    def voz(trechos, total=8.0):
+        # 1 valor de dB a cada 10 ms: -80 no silêncio, -20 onde há voz
+        n = int(total * 100)
+        db = [-80.0] * n
+        for a, b in trechos:
+            for k in range(round(a * 100), round(b * 100)):
+                db[k] = -20.0
+        return db
+
+    def test_puxa_entrada_e_saida_para_a_voz_real(self):
+        # caso real (SOS, 12/12/2026): o ASR adiantava a entrada e cortava a saída
+        db = self.voz([(1.0, 2.0), (3.0, 4.5)])
+        cues = [(0.4, 1.6, "a"), (2.3, 4.0, "b")]
+        out, log = self.m.alinhar(db, cues)
+        self.assertEqual([(round(a, 2), round(b, 2)) for a, b, _ in out], [(1.0, 2.0), (3.0, 4.5)])
+        self.assertTrue(log)
+
+    def test_canto_continuo_divide_no_ponto_aproximado_sem_sobrepor(self):
+        # duas células sem silêncio entre elas: não há borda, a divisão fica no aproximado
+        db = self.voz([(1.0, 5.0)])
+        out, log = self.m.alinhar(db, [(1.0, 3.0, "a"), (3.0, 5.0, "b")])
+        self.assertEqual(round(out[0][0], 2), 1.0)
+        self.assertEqual(round(out[1][1], 2), 5.0)
+        self.assertLessEqual(out[0][1], out[1][0])
+        self.assertTrue(any("SEM BORDA" in linha for linha in log))
+
+    def test_nao_estica_para_a_voz_do_cue_seguinte(self):
+        db = self.voz([(1.0, 2.0), (2.3, 3.0)])
+        out, _ = self.m.alinhar(db, [(1.0, 1.8, "a"), (2.3, 3.0, "b")])
+        self.assertAlmostEqual(out[0][1], 2.0, places=2)
+        self.assertAlmostEqual(out[1][0], 2.3, places=2)
+
+    def test_acha_a_queda_entre_versos_no_canto_continuo(self):
+        # caso real (SOS, 1:52): o eco não chega ao silêncio, mas a voz cai de -22 para -40 dB
+        db = self.voz([(1.0, 5.0)])
+        for k in range(300, 330):
+            db[k] = -40.0
+        out, _ = self.m.alinhar(db, [(1.0, 2.8, "a"), (3.0, 5.0, "b")])
+        self.assertEqual([(round(a, 2), round(b, 2)) for a, b, _ in out], [(1.0, 3.0), (3.3, 5.0)])

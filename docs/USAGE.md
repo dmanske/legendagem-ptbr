@@ -67,6 +67,21 @@ python3 skill/legendagem-ptbr/scripts/transcribe_local_whisper.py \
 Em música, transcreva a voz isolada pelo Demucs. A última linha informa as
 janelas refeitas e o que ainda precisa de conferência.
 
+## Sincronizar música pela voz isolada
+
+Os tempos do Whisper e do Scribe servem só de ponto de partida. A entrada e a
+saída finais saem da voz isolada:
+
+```bash
+bash skill/legendagem-ptbr/scripts/separate_vocals.sh musica.mp4 voz/
+~/.local/share/legendagem-ptbr/demucs-venv/bin/python \
+  skill/legendagem-ptbr/scripts/align_by_vocals.py \
+  aproximado.srt voz/vocals.wav sincronizado.srt --trechos
+```
+
+O log lista cada cue que mudou e marca `SEM BORDA` (canto contínuo, sem pausa
+para encaixar) e `CONFERIR` (mudou mais de 0,8 s). Revise esses à mão.
+
 ## Transcrever diretamente com ElevenLabs
 
 ```bash

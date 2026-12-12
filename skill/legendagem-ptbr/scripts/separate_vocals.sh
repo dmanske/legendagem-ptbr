@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Separa a voz de um áudio ou vídeo com o Demucs (htdemucs, duas faixas).
 # Na primeira vez, instala o Demucs num ambiente Python próprio, fora do
-# Python do sistema. O PyTorch ocupa cerca de 1 GB: o agente deve pedir o "ok"
-# do usuário antes de rodar este script num computador sem o Demucs.
+# Python do sistema. O PyTorch ocupa cerca de 1 GB. Em música o Demucs é
+# obrigatório: o pedido para legendar uma música já vale como autorização.
 #
 # Uso:
 #   separate_vocals.sh --check              # só diz se o Demucs já está instalado
@@ -16,7 +16,9 @@ VENV="$BASE/demucs-venv"
 PY="$VENV/bin/python"
 
 installed() {
-  [ -x "$PY" ] && "$PY" -c "import demucs, soundfile, numpy" >/dev/null 2>&1
+  # torch.from_numpy pega o caso do Mac Intel: o PyTorch 2.2 (último para Intel)
+  # não funciona com numpy 2 ("Numpy is not available").
+  [ -x "$PY" ] && "$PY" -c "import demucs, soundfile, numpy, torch; torch.from_numpy(numpy.zeros(1))" >/dev/null 2>&1
 }
 
 install() {
@@ -29,7 +31,10 @@ install() {
   python3 -m venv "$VENV"
   "$PY" -m pip install -q --upgrade pip
   "$PY" -m pip install -q demucs soundfile numpy
-  installed && echo "Demucs instalado."
+  if ! installed; then
+    "$PY" -m pip install -q "numpy<2"
+  fi
+  if installed; then echo "Demucs instalado."; else echo "ERRO: Demucs não funciona em $VENV" >&2; exit 1; fi
 }
 
 case "${1:-}" in
@@ -52,7 +57,12 @@ install
 mkdir -p "$OUT"
 TMP="$OUT/_stereo.wav"
 ffmpeg -v error -y -i "$SRC" -vn -ac 2 -ar 44100 "$TMP"
-"$PY" -m demucs --two-stems=vocals -n htdemucs -o "$OUT/_demucs" "$TMP" >/dev/null 2>&1
+if ! "$PY" -m demucs --two-stems=vocals -n htdemucs -o "$OUT/_demucs" "$TMP" >"$OUT/_demucs.log" 2>&1; then
+  tail -5 "$OUT/_demucs.log" >&2
+  echo "ERRO: o Demucs falhou (log em $OUT/_demucs.log)" >&2
+  exit 1
+fi
+rm -f "$OUT/_demucs.log"
 mv "$OUT/_demucs/htdemucs/_stereo/vocals.wav" "$OUT/vocals.wav"
 mv "$OUT/_demucs/htdemucs/_stereo/no_vocals.wav" "$OUT/no_vocals.wav"
 rm -rf "$OUT/_demucs" "$TMP"

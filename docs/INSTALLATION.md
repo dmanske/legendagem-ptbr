@@ -49,13 +49,14 @@ sudo apt update
 sudo apt install -y ffmpeg python3 git
 ```
 
-## Separação de voz (opcional, recomendada para música)
+## Separação de voz (obrigatória para música)
 
-Para conferir entradas e saídas pela voz isolada, a skill usa o
+Em música, entrada e saída de cada legenda saem da voz isolada, nunca dos
+tempos do Whisper ou do Scribe. Para isolar a voz, a skill usa o
 [Demucs](https://github.com/facebookresearch/demucs) (modelo `htdemucs`). Ele
 não vem com a skill: na primeira vez, o script instala o Demucs num ambiente
-Python próprio, sem mexer no Python do sistema. O PyTorch ocupa cerca de 1 GB,
-e o agente pede o "ok" antes de instalar.
+Python próprio, sem mexer no Python do sistema. O PyTorch ocupa cerca de 1 GB;
+o pedido para legendar uma música já vale como autorização para instalar.
 
 ```bash
 # Já está instalado?
@@ -67,7 +68,8 @@ bash ~/.codex/skills/legendagem-ptbr/scripts/separate_vocals.sh --install
 O ambiente fica em `~/.local/share/legendagem-ptbr/demucs-venv` (ou em
 `$LEGENDAGEM_HOME/demucs-venv`). Para remover, basta apagar essa pasta. A
 separação de um show de 8 minutos leva uns 5 minutos num Mac com Apple Silicon.
-Sem o Demucs a skill continua funcionando, com os tempos do Scribe.
+Sem o Demucs, a skill não entrega legenda de música (filmes, séries e
+entrevistas continuam funcionando sem ele).
 
 ## Whisper local (transcrição principal)
 
