@@ -12,9 +12,7 @@ Usar este perfil por padrão em videoclipes e apresentações musicais curtas, s
 - Preservar a pontuação que tenha função real no sentido ou na interpretação: `?`, `!`, dois-pontos de introdução ou chamado e vírgula interna ou terminal indispensável à clareza.
 - Manter texto, capitalização e pontuação idênticos nas repetições equivalentes depois que uma forma for aprovada.
 - Em conteúdo misto, falas e entrevistas também começam com letra maiúscula normal; a diferença do perfil musical está no fraseado e na limpeza de vocalizações, não em usar CAIXA ALTA.
-- Preferir uma linha quando a frase for realmente curta. Mesmo abaixo de 42 caracteres, permitir duas linhas quando uma divisão semântica limpa produzir apresentação mais equilibrada e profissional.
-- Usar duas linhas quando isso for necessário para preservar sentido, naturalidade e legibilidade.
-- Quando houver duas linhas, preferir a linha inferior igual ou maior que a superior, desde que isso não quebre uma unidade sintática ou uma célula musical.
+- Em clipe musical, uma linha por legenda (preferência fixa do usuário, 12/12/2026: duas linhas "parece filme"). Quando o texto não couber numa linha, criar mais legendas, cortadas na divisa da voz isolada (nova célula, respiração ou queda de energia), e nunca empilhar duas linhas. Validar com `scripts/validate_srt.py --max-lines 1`. Duas linhas só como último recurso, numa única emissão sem nenhuma divisa audível que não caiba em 42 caracteres nem condensada; nesse caso, avisar o usuário. Exemplo: em "SOS (Don't Let Me Go)", "Pois estou afundando / mais do que nunca" virou duas legendas, separadas na queda da voz em 1:59,5.
 - Nunca apagar sujeito, verbo, negação, complemento ou outra informação semântica apenas para forçar uma linha ou reduzir CPS.
 - Se uma tradução fiel não couber no tempo vocal, condensar de modo natural. Se ainda não couber, revisar a segmentação e a sincronização em vez de entregar uma tradução incompleta.
 

@@ -51,6 +51,11 @@ class PublicPackageTests(unittest.TestCase):
         self.assertIn("piano, reverb ou acompanhamento", readme)
         self.assertIn("meta de 15 CPS", skill)
         self.assertNotIn("alternativa local com Faster-Whisper", skill)
+        # clipe: uma linha por legenda (Daniel, 12/12/2026: duas linhas "parece filme")
+        musica = (SKILL / "references" / "music-clean-rules.md").read_text(encoding="utf-8")
+        self.assertIn("uma linha por legenda", musica)
+        self.assertIn("--max-lines 1", skill)
+        self.assertNotIn("permitir duas linhas quando uma divisão semântica limpa", musica)
 
     def test_dialogue_review(self):
         m = load_module("dialogue_review", SKILL / "scripts" / "dialogue_review.py")
